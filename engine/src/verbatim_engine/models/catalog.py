@@ -138,7 +138,7 @@ DIARIZATION_MODELS: tuple[ModelSpec, ...] = (
         display_name="Speaker diarization (pyannote segmentation-3.0 + WeSpeaker ResNet34)",
         repo_id=None,
         parameters="1.5M + 6.6M",
-        approx_download_bytes=6_958_444 + 26_530_550,
+        approx_download_bytes=6_958_444 + 26_530_589,
         memory_estimates={"float32": int(0.4 * GB)},
         files=(
             RemoteFile(
