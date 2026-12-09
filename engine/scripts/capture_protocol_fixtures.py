@@ -14,6 +14,10 @@ transcribed in Maximum Accuracy mode (speakers, word alignment, quality checks
 and re-checking), and the correction methods (rename, split, undo, re-check,
 mark reviewed, remove) are captured. With ``--ollama-model`` (a model pulled
 into a local Ollama), an AI review of that conversation is captured too.
+
+With ``--without-model`` only the messages that need no speech model are
+captured (engine.info and a download-only import); the other fixtures are
+left as they are.
 """
 
 from __future__ import annotations
@@ -43,7 +47,9 @@ OUT = ROOT / "shared" / "protocol-fixtures"
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model-path", required=True)
+    parser.add_argument("--model-path")
+    parser.add_argument("--without-model", action="store_true",
+                        help="capture only the messages that need no speech model")
     parser.add_argument("--backend", default="faster-whisper")
     parser.add_argument("--diarization-dir", help="installed diarization model folder")
     parser.add_argument("--alignment-dir", help="installed English alignment model folder")
@@ -51,8 +57,11 @@ def main() -> int:
     parser.add_argument("--ollama-model", help="a model pulled into a local Ollama, for the AI review messages")
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     args = parser.parse_args()
+    if not args.model_path and not args.without_model:
+        parser.error("--model-path is required (or --without-model)")
 
     data_dir = Path(tempfile.mkdtemp(prefix="verbatim-fixtures-"))
+    downloads = Path(tempfile.mkdtemp(prefix="verbatim-downloads-"))
 
     # Stage 4: a local page with an HTML5 audio element and a caption track,
     # retrieved through the YouTube import path (YouTube itself is not used for
@@ -108,9 +117,11 @@ def main() -> int:
 
     replacements = [
         (page_host, "127.0.0.1:8000"),
+        (str(downloads.resolve()), "/Users/example/Downloads"),
+        (str(downloads), "/Users/example/Downloads"),
         (str(site), "/private/tmp/verbatim-site"),
-        (args.model_path, "/Users/example/Models/faster-whisper-small"),
-        *([(args.conversation, "/Users/example/Downloads/call.wav")] if args.conversation else []),
+        *([(args.model_path, "/Users/example/Models/faster-whisper-small")] if args.model_path else []),
+        *([(args.conversation, "/Users/example/Recordings/call.wav")] if args.conversation else []),
         (str(data_dir.resolve()), "/Users/example/Library/Application Support/Verbatim"),
         (str(data_dir), "/Users/example/Library/Application Support/Verbatim"),
         (str(ROOT), "/Users/example/verbatim"),
@@ -124,8 +135,33 @@ def main() -> int:
             text = text.replace(json.dumps(old)[1:-1], json.dumps(new)[1:-1])
         (OUT / f"{name}.json").write_text(text + "\n")
 
+    def wait(job_id: str) -> dict:
+        while True:
+            snapshot = call("jobs.get", {"job_id": job_id})
+            if snapshot["result"]["status"] in ("completed", "failed", "cancelled", "interrupted"):
+                return snapshot
+            time.sleep(0.3)
+
+    def capture_download_only() -> dict:
+        # download only (no model): retrieved and saved to the user's folder with its captions
+        created = call("projects.createFromYouTube", {"url": page, "authorized": True, "transcribe": False,
+                                                      "save_dir": str(downloads), "media": "audio",
+                                                      "captions": [{"language": "en", "kind": "manual"}]})
+        save("projects.createFromYouTube.download", created)
+        snapshot = wait(created["result"]["job"]["id"])
+        save("jobs.get.completed.download", snapshot)
+        save("projects.get.download", call("projects.get", {"project_id": created["result"]["project"]["id"]}))
+        return snapshot
+
     jfk = ROOT / "engine" / "tests" / "corpus" / "jfk.wav"
     save("engine.info", call("engine.info"))
+    if args.without_model:
+        snapshot = capture_download_only()
+        call("engine.shutdown")
+        proc.wait(timeout=30)
+        server.shutdown()
+        print(f"wrote the fixtures that need no model to {OUT}")
+        return 0 if snapshot["result"]["status"] == "completed" else 1
     save("transcription.modes", call("transcription.modes"))
     save("models.list", call("models.list"))
     save("settings.get", call("settings.get"))
@@ -195,6 +231,7 @@ def main() -> int:
     save("projects.get.youtube", call("projects.get", {"project_id": imported}))
     tracks = call("captions.list", {"project_id": imported})
     save("captions.list", tracks)
+    capture_download_only()
     save("captions.export", call("captions.export", {"project_id": imported,
                                                      "caption_id": tracks["result"]["captions"][0]["id"],
                                                      "format": "vtt"}))

@@ -20,6 +20,10 @@ of doubtful passages, validation, optional AI review) plus:
   playback are not part of the retrieved file and are not transcribed;
   sponsor messages inside the video are, and passages in sponsor chapters
   are labelled.
+* **Download only** — the same authorized import can just save the video (or
+  its audio) to a folder you choose, named after the video, with the chosen
+  captions next to it as `.srt`. No model is needed; you can transcribe it
+  later from the project.
 * **Published captions** are kept alongside the transcript as their own
   source (exportable as SRT/VTT) and compared with it: passages where they
   clearly differ are flagged for you to listen to. They never replace

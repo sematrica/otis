@@ -94,7 +94,12 @@ if page:
     assert all(s.split(":")[1] in ("completed", "skipped") for s in imported["stages"]), imported
     assert imported["captions"] == ["manual"], imported
     assert sys.argv[2].lower() in imported["text"].lower(), imported
-    print("stage 4 checks passed: exports", result["exports"], "search", result["search"])
+    saved = result["download_only"]
+    assert saved["stages"] == ["download:completed", "save:completed"] and saved["status"] == "new", saved
+    assert saved["source_in_folder"] and "JFK talk (1).en.srt" in saved["files"], saved
+    assert any(f.startswith("JFK talk (1).") and not f.endswith(".srt") for f in saved["files"]), saved
+    print("stage 4 checks passed: exports", result["exports"], "search", result["search"],
+          "download only", saved["files"])
 print("self-test passed:", result["segments"], "segment(s), language", result["language"],
       "speakers", result.get("speakers"), "aligned words", result.get("aligned_words"), "/", result.get("words"))
 PY

@@ -130,6 +130,10 @@ public struct CreateFromYouTubeParams: Encodable, Sendable {
     public let media: String
     public let captions: [CaptionChoice]
     public let title: String?
+    /// false: download only (no transcription, no model needed).
+    public let transcribe: Bool
+    /// Download only: the folder the file and captions are saved to.
+    public let saveDir: String?
 }
 
 public struct CaptionExportParams: Encodable, Sendable {
@@ -342,12 +346,15 @@ public extension EngineClient {
     }
 
     /// Creates the project and queues the retrieval and transcription.
+    /// With `transcribe: false` the video is only downloaded, and saved to
+    /// `saveDir` (with its captions as SRT) when given.
     func createFromYouTube(_ url: String, authorized: Bool, options: JobOptions, audioOnly: Bool,
-                           captions: [CaptionChoice], title: String? = nil) async throws -> CreatedFromYouTube {
+                           captions: [CaptionChoice], title: String? = nil, transcribe: Bool = true,
+                           saveDir: String? = nil) async throws -> CreatedFromYouTube {
         try await call("projects.createFromYouTube",
                        params: CreateFromYouTubeParams(url: url, authorized: authorized, options: options,
                                                        media: audioOnly ? "audio" : "video", captions: captions,
-                                                       title: title),
+                                                       title: title, transcribe: transcribe, saveDir: saveDir),
                        as: CreatedFromYouTube.self, timeout: .seconds(90))
     }
 

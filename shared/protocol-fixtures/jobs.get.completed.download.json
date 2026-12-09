@@ -1,0 +1,84 @@
+{
+  "id": 5,
+  "result": {
+    "attempt": 1,
+    "cancel_requested": false,
+    "created_at": "2026-12-09T20:18:44.440Z",
+    "current_stage": "save",
+    "effective": null,
+    "elapsed_seconds": 0.457,
+    "error": null,
+    "finished_at": "2026-12-09T20:18:44.900Z",
+    "id": "a57a4e6d7101479f837d302dc8a8dba9",
+    "kind": "download",
+    "mode": "balanced",
+    "options": {
+      "align": "auto",
+      "alignment_model": null,
+      "backend": "auto",
+      "chunk_seconds": 600.0,
+      "diarize": "auto",
+      "language": null,
+      "mode": "balanced",
+      "model_id": null,
+      "model_path": null,
+      "recheck": "auto",
+      "speakers": {
+        "max": null,
+        "min": null,
+        "num": null
+      },
+      "vad": true,
+      "youtube": {
+        "captions": [
+          {
+            "formats": [
+              "vtt"
+            ],
+            "kind": "manual",
+            "language": "en",
+            "name": "en"
+          }
+        ],
+        "save_dir": "/Users/example/Downloads",
+        "video": false
+      }
+    },
+    "project_id": "97835397a3b1456abb6f64852a59fb3f",
+    "project_title": "JFK talk (1)",
+    "queue_position": null,
+    "stages": [
+      {
+        "detail": "0.4 MB, 1 caption track(s)",
+        "elapsed_seconds": 0.314,
+        "eta_seconds": null,
+        "finished_at": "2026-12-09T20:18:44.895Z",
+        "fraction": 1.0,
+        "label": "Retrieving from YouTube",
+        "progress": {
+          "done": 352078.0,
+          "total": 352078.0,
+          "unit": "bytes"
+        },
+        "stage": "download",
+        "started_at": "2026-12-09T20:18:44.581Z",
+        "status": "completed"
+      },
+      {
+        "detail": "Saved as JFK talk (1).wav with 1 caption file(s)",
+        "elapsed_seconds": 0.004,
+        "eta_seconds": null,
+        "finished_at": "2026-12-09T20:18:44.899Z",
+        "fraction": null,
+        "label": "Saving to your folder",
+        "progress": null,
+        "stage": "save",
+        "started_at": "2026-12-09T20:18:44.895Z",
+        "status": "completed"
+      }
+    ],
+    "started_at": "2026-12-09T20:18:44.443Z",
+    "status": "completed",
+    "updated_at": "2026-12-09T20:18:44.900Z"
+  }
+}

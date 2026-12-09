@@ -1,0 +1,104 @@
+{
+  "id": 6,
+  "result": {
+    "created_at": "2026-12-09T20:18:44.439Z",
+    "duration": 11.0,
+    "has_video": false,
+    "id": "97835397a3b1456abb6f64852a59fb3f",
+    "language": null,
+    "last_job_id": "a57a4e6d7101479f837d302dc8a8dba9",
+    "media": {
+      "audio_streams": [
+        {
+          "channels": 1,
+          "codec": "pcm_s16le",
+          "duration": 11.0,
+          "index": 0,
+          "is_default": false,
+          "language": null,
+          "sample_rate": 16000
+        }
+      ],
+      "bit_rate": 256056,
+      "duration": 11.0,
+      "format_long_name": "WAV / WAVE (Waveform Audio)",
+      "format_name": "wav",
+      "has_audio": true,
+      "has_video": false,
+      "mtime_ns": 1796847524811757759,
+      "path": "/Users/example/Downloads/JFK talk (1).wav",
+      "selected_audio_stream": 0,
+      "size_bytes": 352078,
+      "start_time": 0.0,
+      "video_streams": []
+    },
+    "segment_count": 0,
+    "source": {
+      "kind": "url",
+      "mtime_ns": 1796847524811757759,
+      "path": "/Users/example/Downloads/JFK talk (1).wav",
+      "size_bytes": 352078,
+      "url": "http://127.0.0.1:8000/index.html"
+    },
+    "source_meta": {
+      "ads_note": "Transcribed from the media file retrieved from YouTube. Ads that YouTube inserts while a video plays are not part of that file and are not transcribed. Sponsor messages or ads that are part of the video itself are transcribed like any other speech.",
+      "authorization": {
+        "confirmed_at": "2026-12-09T20:18:44.438Z",
+        "statement": "I am authorized to download and transcribe this video: it is my own, it is licensed for reuse, or I have the rights holder's permission."
+      },
+      "channel": null,
+      "channel_url": null,
+      "chapters": [],
+      "duration": null,
+      "kind": "youtube",
+      "language": null,
+      "license": null,
+      "requested": {
+        "caption_tracks": [
+          {
+            "formats": [
+              "vtt"
+            ],
+            "kind": "manual",
+            "language": "en",
+            "name": "en"
+          }
+        ],
+        "media": "audio",
+        "save_dir": "/Users/example/Downloads",
+        "transcribe": false
+      },
+      "retrieved": {
+        "bytes": 352078,
+        "captions": [
+          {
+            "kind": "manual",
+            "language": "en",
+            "name": "en"
+          }
+        ],
+        "duration": 11.0,
+        "file": "audio.wav",
+        "formats": [
+          "0"
+        ],
+        "has_video": false,
+        "saved": {
+          "captions": [
+            "JFK talk (1).en.srt"
+          ],
+          "path": "/Users/example/Downloads/JFK talk (1).wav"
+        },
+        "warnings": []
+      },
+      "sponsor_chapters": [],
+      "title": "JFK talk (1)",
+      "upload_date": "20261209",
+      "url": "http://127.0.0.1:8000/index.html",
+      "video_id": "index-1"
+    },
+    "status": "new",
+    "title": "JFK talk (1)",
+    "updated_at": "2026-12-09T20:18:44.900Z"
+  }
+}

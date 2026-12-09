@@ -85,7 +85,7 @@ struct ProjectWorkspaceView: View {
                     .frame(minWidth: 170, idealWidth: 230, maxWidth: 340)
                 PlayerPanel(project: project, workspace: workspace, player: player)
                     .frame(minWidth: 300, idealWidth: 440)
-                TranscriptPanel(project: project, workspace: workspace, player: player)
+                TranscriptPanel(project: project, workspace: workspace, player: player) { transcribingAgain = true }
                     .frame(minWidth: 380, idealWidth: 540)
             }
         }
@@ -120,7 +120,7 @@ struct ProjectWorkspaceView: View {
             Button {
                 transcribingAgain = true
             } label: {
-                Label("Transcribe Again", systemImage: "arrow.clockwise")
+                Label(project.segmentCount == 0 ? "Transcribe" : "Transcribe Again", systemImage: "arrow.clockwise")
             }
             .disabled(model.latestJob(for: project.id)?.status.isActive == true)
             .help("Run a new transcription (replaces the current transcript and corrections when it completes)")
@@ -215,7 +215,8 @@ private struct TranscribeAgainSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Transcribe “\(project.title)” Again").font(.headline)
+            Text(project.segmentCount == 0 ? "Transcribe “\(project.title)”" : "Transcribe “\(project.title)” Again")
+                .font(.headline)
             Picker("Mode", selection: $mode) {
                 ForEach(model.modes) { mode in Text(mode.label).tag(mode.id) }
             }

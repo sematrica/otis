@@ -1,4 +1,4 @@
-# Engine protocol (version 4)
+# Engine protocol (version 5)
 
 The app launches `verbatim-engine serve` (the embedded Python) and talks to it
 over the child's stdin/stdout. Real captured messages for every shape below are
@@ -36,7 +36,7 @@ interrupted (resumable), never silently lost.
 | `media.probe` | `path` (absolute) | media info: format, duration, audio/video streams |
 | `projects.create` | `path`, `title?` | project (validates and probes the file first) |
 | `youtube.inspect` | `url` | what a link points to, before anything is downloaded (below); `invalid_params` (data `reason: url`) for anything but one YouTube video |
-| `projects.createFromYouTube` | `url`, `authorized` (must be `true`), `options`, `media?` (`video` default, or `audio`), `captions?[{language, kind}]`, `title?` | `{project, job}`: the project (no media yet) and its queued `youtube` job. Refused without `authorized: true` (`invalid_params`, data `reason: authorization`), when the model is missing, or with the inspection's refusal code |
+| `projects.createFromYouTube` | `url`, `authorized` (must be `true`), `options`, `media?` (`video` default, or `audio`), `captions?[{language, kind}]`, `title?`, `transcribe?` (default `true`), `save_dir?` (with `transcribe: false` only) | `{project, job}`: the project (no media yet) and its queued `youtube` job, or with `transcribe: false` a `download` job (download only: no model needed, `options` unused). Refused without `authorized: true` (`invalid_params`, data `reason: authorization`), when the model is missing (transcribing), with a `save_dir` that is not an absolute path to an existing writable folder outside the data folder (`reason: save_dir`), or with the inspection's refusal code |
 | `captions.list` | `project_id`, `include_cues?` | `{captions: [{id, project_id, language, name, kind (manual / auto), source, fetched_at, cue_count, cues?[{start, end, text}]}]}`: caption tracks as published, kept apart from the transcript |
 | `captions.export` | `project_id`, `caption_id`, `format` (`srt` / `vtt`), `path?` | `{content, suggested_filename}`, or `{path, bytes}` with `path` |
 | `projects.list` | `status?`, `limit?` | `{projects: [project]}` newest first |
@@ -167,12 +167,20 @@ chapter get an informational `in_sponsor_chapter` flag.
 
 ### Job snapshot
 
-`kind` ∈ transcribe, recheck, youtube. `status` ∈ queued, running, completed, failed,
+`kind` ∈ transcribe, recheck, youtube, download. `status` ∈ queued, running, completed, failed,
 cancelled, interrupted. `stages[]` in order: for `transcribe` prepare, extract,
 analyze, load_model, transcribe, diarize, align, quality, retranscribe,
 validate, finalize; for `recheck` prepare, retranscribe, finalize; for
 `youtube` download (`unit: "bytes"`; a total only when YouTube reported exact
-sizes) followed by the `transcribe` stages. A resumed `youtube` job continues
+sizes) followed by the `transcribe` stages; for `download` (download only)
+download, save. The save stage moves the file to `save_dir` as
+`<title>.<ext>` (title made safe for file names; an existing name gets
+` (2)`, ` (3)`, …; nothing is overwritten), writes each stored caption track
+next to it as `<name>.<language>[.auto].srt`, and points the project's source
+at the saved file (`source_meta.retrieved.saved {path, captions}`); without a
+`save_dir` it is skipped and the file stays in the data folder. A completed
+`download` job leaves the project `new` (media, no transcript); `jobs.start`
+then transcribes the saved file. Deleting the project never deletes it. A resumed `youtube` job continues
 a partial download and never retrieves finished media twice.
 `queue_position` (1 = next) is set while the job is queued. Each has `status` (pending, running, completed, failed,
 skipped, cancelled), `label`, `elapsed_seconds`, `progress {done,total,unit}|null`,
@@ -313,4 +321,6 @@ protocol 4 `youtube_blocked` (YouTube asks this computer to sign in to prove it
 is not a bot), `youtube_restricted` (private, members-only, age-restricted,
 paid or not available in this country), `youtube_live` (live, upcoming or
 still processing), `youtube_drm`, `youtube_unavailable`, `youtube_unsupported`
-(no audio Verbatim can retrieve), `youtube_network` and `youtube_error`.
+(no audio Verbatim can retrieve), `youtube_network` and `youtube_error`; since protocol 5 `save_failed` (the
+downloaded file could not be saved to the chosen folder; it stays in the data
+folder and resuming the job tries again).

@@ -64,7 +64,7 @@ public struct EngineConfiguration: Sendable {
     }
 }
 
-public let supportedProtocolVersion = 4
+public let supportedProtocolVersion = 5
 
 /// JSON-lines RPC client for `verbatim-engine serve`.
 public actor EngineClient {

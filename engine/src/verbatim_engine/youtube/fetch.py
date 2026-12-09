@@ -344,8 +344,9 @@ def retrieve(target: MediaURL, info: dict[str, Any], folder: Path, *, video: boo
     continued) and return one playable file. Re-running after an interruption
     reuses whatever was completed."""
     folder.mkdir(parents=True, exist_ok=True)
-    final = folder / ("media.mp4" if video else "media.m4a")
     choice = choose_formats(info, video=video)
+    video = video and choice.video is not None  # only audio is offered: the audio is what there is
+    final = folder / ("media.mp4" if video else "media.m4a")
     parts = [f for f in (choice.combined, choice.audio, choice.video if video else None) if f]
     sizes = [f.get("filesize") for f in parts]
     overall = int(sum(sizes)) if all(sizes) else None

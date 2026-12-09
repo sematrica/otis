@@ -1,9 +1,11 @@
+import AppKit
 import SwiftUI
 import VerbatimCore
 
 /// Checks a YouTube link with the engine and, once the user confirms they are
 /// authorized to retrieve the video, creates the project and queues its
-/// retrieval and transcription with the import panel's settings.
+/// retrieval and transcription with the import panel's settings, or only its
+/// download to a folder the user chooses (it can be transcribed later).
 struct YouTubeImportSheet: View {
     let link: String
     let options: JobOptions
@@ -16,6 +18,8 @@ struct YouTubeImportSheet: View {
     @State private var audioOnly = false
     @State private var captions: Set<String> = []
     @State private var isCreating = false
+    /// Where "Download Only" saves files; remembered between imports.
+    @AppStorage("youtubeDownloadFolder") private var saveFolder = YouTubeImportSheet.defaultFolder
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -35,13 +39,17 @@ struct YouTubeImportSheet: View {
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Retrieve and Transcribe") { Task { await create() } }
+                Button("Download Only") { Task { await create(downloadOnly: true) } }
+                    .disabled(!canCreate)
+                    .help("Save the \(audioOnly ? "audio" : "video") and the chosen captions to \(folderName) without "
+                          + "transcribing; you can transcribe it later")
+                Button("Retrieve and Transcribe") { Task { await create(downloadOnly: false) } }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(inspection == nil || inspection?.refusal != nil || !authorized || isCreating)
+                    .disabled(!canCreate)
             }
         }
         .padding(20)
-        .frame(width: 560, height: 520)
+        .frame(width: 580, height: 580)
         .task { await inspect() }
     }
 
@@ -67,7 +75,7 @@ struct YouTubeImportSheet: View {
                 Text("No captions are published with this video.").font(.callout).foregroundStyle(.secondary)
             } else {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Captions to keep alongside the transcript (compared with it, never mixed into it):")
+                    Text("Captions to keep (compared with the transcript, never mixed into it):")
                         .font(.callout)
                     ForEach(video.captions) { track in
                         Toggle(isOn: Binding(
@@ -87,6 +95,16 @@ struct YouTubeImportSheet: View {
             }
             Text(video.adsNote).font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 6) {
+                Text("Download Only saves to")
+                Label(folderName, systemImage: "folder").fontWeight(.medium)
+                Button("Change…", action: chooseFolder)
+            }
+            .font(.callout)
+            Text("The file is named after the video; chosen captions are saved next to it as .srt. Nothing is "
+                 + "transcribed until you choose Transcribe in the project.")
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Toggle(isOn: $authorized) {
                 Text("I am authorized to download and transcribe this video: it is my own, it is licensed for "
                      + "reuse, or I have the rights holder's permission.")
@@ -96,6 +114,33 @@ struct YouTubeImportSheet: View {
             Text("Verbatim connects to YouTube only to retrieve this video. It does not sign in, and does not "
                  + "bypass DRM or restrictions.")
                 .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    static var defaultFolder: String {
+        (FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser).path
+    }
+
+    private var canCreate: Bool {
+        inspection != nil && inspection?.refusal == nil && authorized && !isCreating
+    }
+
+    private var folderName: String {
+        FileManager.default.displayName(atPath: saveFolder)
+    }
+
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = URL(fileURLWithPath: saveFolder, isDirectory: true)
+        panel.prompt = "Choose"
+        panel.message = "Choose where Download Only saves videos"
+        if panel.runModal() == .OK, let url = panel.url {
+            saveFolder = url.path
         }
     }
 
@@ -113,7 +158,7 @@ struct YouTubeImportSheet: View {
         }
     }
 
-    private func create() async {
+    private func create(downloadOnly: Bool) async {
         guard let video = inspection else { return }
         isCreating = true
         defer { isCreating = false }
@@ -121,7 +166,9 @@ struct YouTubeImportSheet: View {
             .map { CaptionChoice(language: $0.language, kind: $0.kind) }
         do {
             let created = try await model.client.createFromYouTube(video.url, authorized: authorized, options: options,
-                                                                   audioOnly: audioOnly, captions: chosen)
+                                                                   audioOnly: audioOnly, captions: chosen,
+                                                                   transcribe: !downloadOnly,
+                                                                   saveDir: downloadOnly ? saveFolder : nil)
             model.noteCreated(created)
             dismiss()
             onCreated(created.project.id)

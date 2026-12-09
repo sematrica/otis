@@ -9,6 +9,8 @@ struct TranscriptPanel: View {
     let project: Project
     @ObservedObject var workspace: WorkspaceModel
     @ObservedObject var player: PlayerController
+    /// Starts a transcription (for a project that was only downloaded).
+    var onTranscribe: () -> Void = {}
     @State private var follow = true
     @State private var editing: Segment?
     @State private var newSpeakerFor: [Int]?
@@ -102,6 +104,12 @@ struct TranscriptPanel: View {
                            message: "Speech was detected in \(transcript.untranscribedSpeechCount) place(s) "
                                + "(starting at \(places)) but no words were recognised. Listen to those places, "
                                + "or transcribe again in Maximum Accuracy mode or with a larger model.")
+            } else if project.status == .new, app.latestJob(for: project.id)?.status.isActive != true {
+                // downloaded only: nothing has been transcribed
+                EmptyState(title: "Not transcribed", systemImage: "text.bubble",
+                           message: "This recording was downloaded without transcribing it.") {
+                    Button("Transcribe…", action: onTranscribe).controlSize(.large)
+                }
             } else {
                 EmptyState(title: "No transcript yet", systemImage: "text.bubble",
                            message: project.status == .ready

@@ -38,18 +38,18 @@
       "logical_cpus": 4,
       "machine": "x86_64",
       "macos_version": null,
-      "memory_bytes": 16766410752,
+      "memory_bytes": 16868741120,
       "performance_cores": 4,
       "platform": "linux",
       "python": "3.12.3"
     },
-    "pid": 5087,
-    "protocol_version": 4,
+    "pid": 1301,
+    "protocol_version": 5,
     "python": {
       "executable": "/Users/example/verbatim/engine/.venv/bin/python3",
       "version": "3.12.3"
     },
     "schema_version": 6,
-    "version": "0.4.0"
+    "version": "0.5.0"
   }
 }

@@ -81,6 +81,25 @@ def test_import_from_a_video_page_with_captions(service, fw_model_dir, media_sit
     assert not media_dir.exists()
 
 
+def test_a_downloaded_video_can_be_transcribed_later(service, fw_model_dir, media_site, tmp_path):  # noqa: F811
+    call = service.methods()
+    folder = tmp_path / "Downloads"
+    folder.mkdir()
+    created = call["projects.createFromYouTube"]({"url": media_site, "authorized": True, "transcribe": False,
+                                                  "save_dir": str(folder)})
+    assert _wait(service, created["job"]["id"])["status"] == "completed"
+    saved = folder / "JFK talk (1).mp4"
+    options = {"backend": "faster-whisper", "model_path": str(fw_model_dir), "mode": "balanced"}
+    job = call["jobs.start"]({"project_id": created["project"]["id"], "options": options})
+    assert job["kind"] == "transcribe"  # from the saved file; nothing is retrieved again
+    done = _wait(service, job["id"])
+    assert done["status"] == "completed", done["error"]
+    project = repo.get_project(service.db, created["project"]["id"])
+    assert project["status"] == "ready" and project["source"]["path"] == str(saved) and saved.is_file()
+    text = " ".join(s["text"] for s in repo.get_transcript(service.db, project["id"])["segments"])
+    assert "fellow Americans" in text
+
+
 def test_real_youtube_video(service, fw_model_dir):
     """Import from YouTube itself. Opt-in with ``VERBATIM_TEST_YOUTUBE_URL``:
     it needs YouTube to answer this machine, and data-centre addresses are

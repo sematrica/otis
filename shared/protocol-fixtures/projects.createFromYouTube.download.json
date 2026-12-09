@@ -1,0 +1,136 @@
+{
+  "id": 2,
+  "result": {
+    "job": {
+      "attempt": 0,
+      "cancel_requested": false,
+      "created_at": "2026-12-09T20:18:44.440Z",
+      "current_stage": null,
+      "effective": null,
+      "elapsed_seconds": null,
+      "error": null,
+      "finished_at": null,
+      "id": "a57a4e6d7101479f837d302dc8a8dba9",
+      "kind": "download",
+      "mode": "balanced",
+      "options": {
+        "align": "auto",
+        "alignment_model": null,
+        "backend": "auto",
+        "chunk_seconds": 600.0,
+        "diarize": "auto",
+        "language": null,
+        "mode": "balanced",
+        "model_id": null,
+        "model_path": null,
+        "recheck": "auto",
+        "speakers": {
+          "max": null,
+          "min": null,
+          "num": null
+        },
+        "vad": true,
+        "youtube": {
+          "captions": [
+            {
+              "formats": [
+                "vtt"
+              ],
+              "kind": "manual",
+              "language": "en",
+              "name": "en"
+            }
+          ],
+          "save_dir": "/Users/example/Downloads",
+          "video": false
+        }
+      },
+      "project_id": "97835397a3b1456abb6f64852a59fb3f",
+      "project_title": "JFK talk (1)",
+      "queue_position": 1,
+      "stages": [
+        {
+          "detail": null,
+          "elapsed_seconds": null,
+          "eta_seconds": null,
+          "finished_at": null,
+          "fraction": null,
+          "label": "Retrieving from YouTube",
+          "progress": null,
+          "stage": "download",
+          "started_at": null,
+          "status": "pending"
+        },
+        {
+          "detail": null,
+          "elapsed_seconds": null,
+          "eta_seconds": null,
+          "finished_at": null,
+          "fraction": null,
+          "label": "Saving to your folder",
+          "progress": null,
+          "stage": "save",
+          "started_at": null,
+          "status": "pending"
+        }
+      ],
+      "started_at": null,
+      "status": "queued",
+      "updated_at": "2026-12-09T20:18:44.440Z"
+    },
+    "project": {
+      "created_at": "2026-12-09T20:18:44.439Z",
+      "duration": null,
+      "has_video": false,
+      "id": "97835397a3b1456abb6f64852a59fb3f",
+      "language": null,
+      "last_job_id": "a57a4e6d7101479f837d302dc8a8dba9",
+      "media": null,
+      "segment_count": 0,
+      "source": {
+        "kind": "url",
+        "mtime_ns": null,
+        "path": null,
+        "size_bytes": null,
+        "url": "http://127.0.0.1:8000/index.html"
+      },
+      "source_meta": {
+        "ads_note": "Transcribed from the media file retrieved from YouTube. Ads that YouTube inserts while a video plays are not part of that file and are not transcribed. Sponsor messages or ads that are part of the video itself are transcribed like any other speech.",
+        "authorization": {
+          "confirmed_at": "2026-12-09T20:18:44.438Z",
+          "statement": "I am authorized to download and transcribe this video: it is my own, it is licensed for reuse, or I have the rights holder's permission."
+        },
+        "channel": null,
+        "channel_url": null,
+        "chapters": [],
+        "duration": null,
+        "kind": "youtube",
+        "language": null,
+        "license": null,
+        "requested": {
+          "caption_tracks": [
+            {
+              "formats": [
+                "vtt"
+              ],
+              "kind": "manual",
+              "language": "en",
+              "name": "en"
+            }
+          ],
+          "media": "audio",
+          "save_dir": "/Users/example/Downloads",
+          "transcribe": false
+        },
+        "sponsor_chapters": [],
+        "title": "JFK talk (1)",
+        "upload_date": "20261209",
+        "url": "http://127.0.0.1:8000/index.html",
+        "video_id": "index-1"
+      },
+      "status": "queued",
+      "title": "JFK talk (1)",
+      "updated_at": "2026-12-09T20:18:44.440Z"
+    }
+  }
+}

@@ -18,7 +18,7 @@ import VerbatimCore
 ///                                    only): export every format, search,
 ///                                    read the queue, and import the page's
 ///                                    media and captions through the bundled
-///                                    yt-dlp
+///                                    yt-dlp, transcribed and download only
 ///
 /// It goes through the same AppModel the UI uses (engine start, validation,
 /// import, job notifications, transcript loading), opens the transcript
@@ -190,6 +190,24 @@ struct SelfTest {
             "text": text,
         ] as [String: Any]
         step("import \(job.status.rawValue)")
+
+        // download only, saved to a folder; video asked for, but the page offers only audio
+        let folder = output.appendingPathComponent("downloads", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let downloaded = try await model.client.createFromYouTube(video.url, authorized: true, options: options,
+                                                                  audioOnly: false, captions: chosen,
+                                                                  transcribe: false, saveDir: folder.path)
+        model.noteCreated(downloaded)
+        let downloadJob = try await finished(model, project: downloaded.project.id, after: downloaded.job.id)
+        let saved = try await model.client.project(downloaded.project.id)
+        let savedPath = saved.sourceURL?.resolvingSymlinksInPath().path ?? ""
+        result["download_only"] = [
+            "stages": downloadJob.stages.map { "\($0.stage):\($0.status.rawValue)" },
+            "status": saved.status.rawValue,
+            "files": (try? FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()) ?? [],
+            "source_in_folder": savedPath.hasPrefix(folder.resolvingSymlinksInPath().path + "/"),
+        ] as [String: Any]
+        step("download only \(downloadJob.status.rawValue)")
     }
 
     /// Waits for the project's latest job (or exactly ``after``) to finish;

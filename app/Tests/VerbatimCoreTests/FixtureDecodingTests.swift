@@ -381,4 +381,25 @@ final class FixtureDecodingTests: XCTestCase {
         XCTAssertTrue(exported.content.hasPrefix("WEBVTT"))
         XCTAssertTrue(exported.suggestedFilename.hasSuffix(".en.captions.vtt"))
     }
+
+    /// Download only: no model needed; the file is saved to the user's folder
+    /// with its captions, and the project can be transcribed later.
+    func testDownloadOnly() throws {
+        let created = try result("projects.createFromYouTube.download", as: CreatedFromYouTube.self)
+        XCTAssertEqual(created.job.kind, "download")
+        XCTAssertEqual(created.job.stages.map(\.stage), ["download", "save"])
+        XCTAssertEqual(created.project.sourceMeta?.lookup("requested")?.lookup("transcribe"), .bool(false))
+
+        let done = try result("jobs.get.completed.download", as: Job.self)
+        XCTAssertEqual(done.status, .completed)
+        XCTAssertTrue(done.stages.allSatisfy { $0.status == .completed })
+
+        let project = try result("projects.get.download", as: Project.self)
+        XCTAssertEqual(project.status, .new)
+        XCTAssertEqual(project.segmentCount, 0)
+        XCTAssertNotNil(project.media)
+        XCTAssertEqual(project.sourceURL?.path, "/Users/example/Downloads/JFK talk (1).wav")
+        XCTAssertEqual(project.sourceMeta?.lookup("retrieved")?.lookup("saved")?.lookup("captions"),
+                       .array([.string("JFK talk (1).en.srt")]))
+    }
 }

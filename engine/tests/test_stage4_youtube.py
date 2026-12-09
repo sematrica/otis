@@ -225,3 +225,140 @@ def test_remux_keeps_both_streams_without_re_encoding(tmp_path, jfk_path):
         assert merged.streams.video[0].codec_context.name == "mpeg4"
         assert merged.streams.audio[0].codec_context.name == source.streams.audio[0].codec_context.name
         assert abs(float(merged.duration / av.time_base) - 11.0) < 0.5
+
+
+# --------------------------------------------------------------------------- download only
+
+def _wait_job(service, job_id, timeout=120):
+    import time
+
+    from verbatim_engine.storage import repo
+
+    deadline = time.monotonic() + timeout
+    while repo.get_job(service.db, job_id)["status"] in ("queued", "running"):
+        assert time.monotonic() < deadline
+        time.sleep(0.2)
+    return repo.get_job(service.db, job_id)
+
+
+@pytest.fixture()
+def service(tmp_path):
+    from verbatim_engine.paths import EnginePaths
+    from verbatim_engine.rpc.service import EngineService
+
+    svc = EngineService(EnginePaths.create(tmp_path / "data"), lambda *_: None)
+    svc.start()
+    yield svc
+    svc.shutdown()
+
+
+def test_download_only_saves_the_video_and_captions_without_a_model(service, media_site, tmp_path):
+    from verbatim_engine.storage import repo
+
+    call = service.methods()
+    folder = tmp_path / "Downloads"
+    folder.mkdir()
+    request = {"url": media_site, "authorized": True, "transcribe": False, "save_dir": str(folder),
+               "media": "video", "captions": [{"language": "en", "kind": "manual"}]}
+    created = call["projects.createFromYouTube"](request)  # no options and no model installed: not needed
+    job = created["job"]
+    assert job["kind"] == "download" and [s["stage"] for s in job["stages"]] == ["download", "save"]
+    assert created["project"]["source_meta"]["requested"]["transcribe"] is False
+    job = _wait_job(service, job["id"])
+    assert job["status"] == "completed", job["error"]
+    assert all(s["status"] == "completed" for s in job["stages"])
+
+    project = repo.get_project(service.db, created["project"]["id"])
+    saved = folder / "JFK talk (1).mp4"
+    assert saved.is_file() and project["source"]["path"] == str(saved)  # the project refers to the saved file
+    assert (folder / "JFK talk (1).en.srt").read_text().startswith("1\n00:00:01,000 --> 00:00:03,500\n")
+    assert project["status"] == "new" and project["segment_count"] == 0 and project["media"]["has_video"]
+    assert project["source_meta"]["retrieved"]["saved"] == {"path": str(saved), "captions": ["JFK talk (1).en.srt"]}
+    assert not service.paths.media_dir(project["id"]).exists()  # one copy: the saved file
+
+    # the same video again: nothing is overwritten
+    again = _wait_job(service, call["projects.createFromYouTube"]({**request, "captions": []})["job"]["id"])
+    assert again["status"] == "completed"
+    assert sorted(p.name for p in folder.iterdir()) == ["JFK talk (1) (2).mp4", "JFK talk (1).en.srt",
+                                                        "JFK talk (1).mp4"]
+
+    # deleting the project leaves the saved file alone
+    call["projects.delete"]({"project_id": project["id"]})
+    assert saved.is_file()
+
+
+def test_download_only_without_a_folder_keeps_the_file_in_the_library(service, media_site):
+    from verbatim_engine.storage import repo
+
+    created = service.methods()["projects.createFromYouTube"](
+        {"url": media_site, "authorized": True, "transcribe": False, "media": "audio"})
+    job = _wait_job(service, created["job"]["id"])
+    assert job["status"] == "completed" and job["stages"][1]["status"] == "skipped"
+    project = repo.get_project(service.db, created["project"]["id"])
+    assert project["status"] == "new"
+    assert project["source"]["path"].startswith(str(service.paths.media_dir(project["id"])))
+
+
+def test_the_download_folder_is_checked(service, media_site, tmp_path):
+    create = service.methods()["projects.createFromYouTube"]
+    base = {"url": media_site, "authorized": True, "transcribe": False}
+    a_file = tmp_path / "file.txt"
+    a_file.write_text("x")
+    for bad in ("relative/folder", str(tmp_path / "missing"), str(a_file), str(service.paths.data_dir / "media"), ""):
+        with pytest.raises(InvalidParams) as refused:
+            create({**base, "save_dir": bad})
+        assert refused.value.data["reason"] == "save_dir", bad
+    with pytest.raises(InvalidParams):  # a folder only goes with download only
+        create({**base, "transcribe": True, "save_dir": str(tmp_path)})
+    with pytest.raises(InvalidParams):
+        create({**base, "transcribe": "no"})
+    with pytest.raises(InvalidParams) as refused:  # still needs the user's authorization
+        create({"url": media_site, "transcribe": False, "save_dir": str(tmp_path)})
+    assert refused.value.data["reason"] == "authorization"
+
+
+def test_file_names_are_safe_and_unique(tmp_path):
+    from verbatim_engine.youtube import saving
+
+    assert saving.safe_filename("AC/DC: Live at .. Donington", "x") == "AC - DC - Live at .. Donington"
+    assert saving.safe_filename("  ...hidden  ", "x") == "hidden"
+    assert saving.safe_filename("\x00\n/", "YouTube abc") == "YouTube abc"
+    assert saving.safe_filename("Tab\there", "x") == "Tab here"
+    assert saving.safe_filename("", "YouTube abc") == "YouTube abc"
+    long = saving.safe_filename("😭" * 100, "x")
+    assert len(long.encode()) <= saving.MAX_NAME_BYTES and long == "😭" * 50
+    (tmp_path / "a.mp4").write_text("")
+    (tmp_path / "a (2).mp4").write_text("")
+    assert saving.unique_path(tmp_path, "a", ".mp4").name == "a (3).mp4"
+    source = tmp_path / "src.bin"
+    source.write_bytes(b"data")
+    saving.move_file(source, tmp_path / "moved.bin")
+    assert not source.exists() and (tmp_path / "moved.bin").read_bytes() == b"data"
+
+
+@pytest.fixture()
+def audio_site(tmp_path, jfk_path, monkeypatch):
+    """A local page with only an audio file and a caption track."""
+    import shutil
+
+    site = tmp_path / "audio-site"
+    site.mkdir()
+    shutil.copy(jfk_path, site / "talk.wav")
+    (site / "talk.en.vtt").write_text(CREATOR_VTT)
+    (site / "index.html").write_text(
+        '<html><head><title>JFK talk</title></head><body><audio controls><source src="talk.wav" type="audio/wav">'
+        '<track kind="captions" src="talk.en.vtt" srclang="en" label="English"></audio></body></html>')
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(site))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    host = f"127.0.0.1:{server.server_address[1]}"
+    monkeypatch.setenv(TEST_HOST_VARIABLE, host)
+    yield f"http://{host}/index.html"
+    server.shutdown()
+
+
+def test_video_asked_for_where_there_is_only_audio(audio_site, tmp_path):
+    target = urls.validate(audio_site)
+    info = fetch._extract(target, {"skip_download": True})
+    got = fetch.retrieve(target, info, tmp_path / "media", video=True)
+    assert got.path.is_file() and not got.has_video and got.path.suffix == ".wav"

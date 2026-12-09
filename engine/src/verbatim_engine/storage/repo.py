@@ -28,6 +28,7 @@ RESUMABLE_JOB_STATUSES = ("failed", "cancelled", "interrupted")
 #: Pipeline stages in execution order with user-facing labels.
 STAGES: list[tuple[str, str]] = [
     ("download", "Retrieving from YouTube"),
+    ("save", "Saving to your folder"),
     ("prepare", "Checking source"),
     ("extract", "Extracting audio"),
     ("analyze", "Analyzing audio"),
@@ -43,10 +44,12 @@ STAGES: list[tuple[str, str]] = [
 STAGE_ORDINALS = {name: i for i, (name, _label) in enumerate(STAGES)}
 #: Stages each kind of job goes through.
 JOB_KIND_STAGES = {
-    "transcribe": [name for name, _label in STAGES if name != "download"],
+    "transcribe": [name for name, _label in STAGES if name not in ("download", "save")],
     "recheck": ["prepare", "retranscribe", "finalize"],
     # a URL project's first job: retrieve the media, then transcribe it
-    "youtube": [name for name, _label in STAGES],
+    "youtube": [name for name, _label in STAGES if name != "save"],
+    # download only: retrieve the media and save it to the user's folder
+    "download": ["download", "save"],
 }
 STAGE_LABELS = dict(STAGES)
 
@@ -411,7 +414,7 @@ def finish_job(
     now = utc_now()
     project_status = {"completed": "ready", "failed": "failed", "cancelled": "cancelled", "interrupted": "interrupted"}[status]
     with db.transaction() as conn:
-        row = conn.execute("SELECT project_id, status FROM jobs WHERE id = ?", (job_id,)).fetchone()
+        row = conn.execute("SELECT project_id, status, kind FROM jobs WHERE id = ?", (job_id,)).fetchone()
         if row is None:
             return
         conn.execute(
@@ -430,6 +433,8 @@ def finish_job(
         has_transcript = conn.execute("SELECT 1 FROM segments WHERE project_id = ? LIMIT 1", (row["project_id"],)).fetchone()
         if status != "completed" and has_transcript:
             project_status = "ready"
+        elif row["kind"] == "download" and status == "completed" and not has_transcript:
+            project_status = "new"  # media, no transcript yet
         set_project_status(conn, row["project_id"], project_status)
 
 

@@ -25,6 +25,7 @@ import sys
 import threading
 import time
 from collections import Counter
+from pathlib import Path
 from typing import Any, Callable
 
 import numpy as np
@@ -56,7 +57,9 @@ from ..verify.recheck import Recheck, summary_text
 from ..verify.retranscribe import load_decodes
 from ..verify.validate import validate
 from ..youtube import captions as youtube_captions
+from ..export.subtitles import render_captions
 from ..youtube import fetch as youtube_fetch
+from ..youtube import saving as youtube_saving
 from ..youtube import urls as youtube_urls
 from .options import CHUNK_PAD_SECONDS, ResolvedJob, resolve
 
@@ -132,6 +135,8 @@ class Worker:
                 self._run_recheck(project, options)
             elif job["kind"] == "youtube":
                 self._run_youtube(project, options)
+            elif job["kind"] == "download":
+                self._run_download(project, options)
             else:
                 self._run(project, options)
         except Cancelled as exc:
@@ -249,8 +254,20 @@ class Worker:
 
     def _run_youtube(self, project: dict[str, Any], options: dict[str, Any]) -> None:
         """Retrieve the media of a YouTube project (and the captions the user
-        chose), then transcribe it like a local file. An interrupted retrieval
-        continues where it stopped; finished media is never retrieved twice."""
+        chose), then transcribe it like a local file."""
+        self._retrieve(project, options)
+        self._run(repo.get_project(self.db, project["id"]), options)
+
+    def _run_download(self, project: dict[str, Any], options: dict[str, Any]) -> None:
+        """Download only: retrieve the media (and captions) and save them to
+        the folder the user chose. The project then refers to the saved file,
+        so it can still be transcribed later."""
+        self._retrieve(project, options)
+        self._save(repo.get_project(self.db, project["id"]), (options.get("youtube") or {}).get("save_dir"))
+
+    def _retrieve(self, project: dict[str, Any], options: dict[str, Any]) -> None:
+        """The ``download`` stage. An interrupted retrieval continues where it
+        stopped; finished media is never retrieved twice."""
         request = options.get("youtube") or {}
         target = youtube_urls.validate(project["source"]["url"] or "")  # checked again, here too
         meta = dict(project.get("source_meta") or {})
@@ -297,7 +314,43 @@ class Worker:
             repo.set_project_media(self.db, project["id"], media, meta)
             detail = f"{retrieved.bytes / 1e6:.1f} MB" + (f", {len(tracks)} caption track(s)" if tracks else "")
             self._finish("download", detail=detail)
-        self._run(repo.get_project(self.db, project["id"]), options)
+
+    def _save(self, project: dict[str, Any], save_dir: str | None) -> None:
+        """The ``save`` stage: move the retrieved file to ``save_dir`` under the
+        video's title (never overwriting anything) and write the captions next
+        to it as SRT. Without a folder the file stays in Verbatim's library."""
+        source = Path(project["source"]["path"])
+        media_dir = self.paths.media_dir(project["id"])
+        if not save_dir:
+            self._skip("save", "Kept in Verbatim's library (no folder chosen).")
+            return
+        self._start("save")
+        if media_dir.resolve() not in source.resolve().parents:  # saved by an earlier attempt
+            self._finish("save", detail=f"Saved as {source.name}")
+            return
+        meta = dict(project.get("source_meta") or {})
+        folder = Path(save_dir)
+        stem = youtube_saving.safe_filename(project["title"], f"YouTube {meta.get('video_id') or project['id']}")
+        target = youtube_saving.unique_path(folder, stem, source.suffix)
+        try:
+            youtube_saving.move_file(source, target)
+        except OSError as exc:
+            raise youtube_saving.SaveFailed(
+                f"The video could not be saved to {folder}: {exc.strerror or exc}. It is kept in Verbatim's "
+                "library; resume the job to try again.", data={"path": str(folder)}) from exc
+        written = []
+        for track in repo.list_captions(self.db, project["id"], include_cues=True):
+            name = f"{target.stem}.{track['language']}{'.auto' if track['kind'] == 'auto' else ''}.srt"
+            path = youtube_saving.unique_path(folder, Path(name).stem, ".srt")
+            try:
+                path.write_text(render_captions(track["cues"], "srt"), encoding="utf-8")
+                written.append(path.name)
+            except OSError as exc:
+                log.warning("captions could not be saved to %s: %s", path, exc)
+        meta.setdefault("retrieved", {})["saved"] = {"path": str(target), "captions": written}
+        repo.set_project_media(self.db, project["id"], probe(str(target)), meta)
+        self.paths.remove_media_dir(project["id"])
+        self._finish("save", detail=f"Saved as {target.name}" + (f" with {len(written)} caption file(s)" if written else ""))
 
     def _source_marks(self, project: dict[str, Any], segments: list[TSegment], language: str | None,
                       effective: dict[str, Any]) -> None:

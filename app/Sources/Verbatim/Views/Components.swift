@@ -49,7 +49,7 @@ struct StatusBadge: View {
 
     private var label: String {
         switch status {
-        case .new: return "New"
+        case .new: return "Not transcribed"
         case .queued: return "Queued"
         case .processing: return "Processing"
         case .ready: return "Ready"

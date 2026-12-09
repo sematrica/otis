@@ -15,6 +15,7 @@ from ..errors import EngineError, InvalidParams, NotFound
 from ..search import search as search_transcripts
 from ..export.subtitles import render_captions
 from ..youtube import fetch as youtube_fetch
+from ..youtube import saving as youtube_saving
 from ..youtube import urls as youtube_urls
 from ..export import FORMATS, WORD_FORMATS, render, suggested_filename, write_atomic
 from ..jobs.manager import JobManager
@@ -234,14 +235,25 @@ class EngineService:
 
     def projects_create_from_youtube(self, params: dict[str, Any]) -> dict[str, Any]:
         """Create a project for a YouTube video and queue its retrieval and
-        transcription. ``authorized`` must be true: the user confirms they may
-        download this video (their own, licensed for reuse, or with permission)."""
+        transcription, or (``transcribe: false``) only its retrieval, saved to
+        ``save_dir`` when given. ``authorized`` must be true: the user confirms
+        they may download this video (their own, licensed for reuse, or with
+        permission)."""
         if params.get("authorized") is not True:
             raise InvalidParams("Confirm that you are authorized to download and transcribe this video.",
                                 data={"reason": "authorization"})
+        transcribe = params.get("transcribe", True)
+        if not isinstance(transcribe, bool):
+            raise InvalidParams("Parameter 'transcribe' must be true or false.")
+        save_dir = None
+        if params.get("save_dir") is not None:
+            if transcribe:
+                raise InvalidParams("A download folder is only used with transcribe: false.")
+            save_dir = youtube_saving.check_folder(params["save_dir"], self.paths.data_dir)
         target = youtube_urls.validate(_require(params, "url"))
         options = normalize_options(params.get("options"))
-        resolve(options, self.models)  # refuse before downloading anything if the model is missing
+        if transcribe:
+            resolve(options, self.models)  # refuse before downloading anything if the model is missing
         inspected = youtube_fetch.inspect(target)
         if inspected["refusal"] is not None:
             raise EngineError(inspected["refusal"]["message"], code=inspected["refusal"]["code"])
@@ -261,12 +273,14 @@ class EngineService:
                                                            "duration", "upload_date", "license", "language",
                                                            "chapters", "sponsor_chapters", "ads_note")},
             "authorization": {"confirmed_at": utc_now(), "statement": AUTHORIZATION_STATEMENT},
-            "requested": {"media": "video" if video else "audio", "caption_tracks": tracks},
+            "requested": {"media": "video" if video else "audio", "caption_tracks": tracks,
+                          "transcribe": transcribe, "save_dir": save_dir},
         }
         title = (params.get("title") or inspected["title"] or target.video_id or "YouTube video").strip()[:300]
         project = repo.create_url_project(self.db, target.url, title, meta, has_video=video)
-        job = self.jobs.submit(project["id"], {**options, "youtube": {"video": video, "captions": tracks}},
-                               kind="youtube")
+        job = self.jobs.submit(project["id"],
+                               {**options, "youtube": {"video": video, "captions": tracks, "save_dir": save_dir}},
+                               kind="youtube" if transcribe else "download")
         project = repo.get_project(self.db, project["id"])
         self.notify("project.updated", project)
         return {"project": project, "job": job}

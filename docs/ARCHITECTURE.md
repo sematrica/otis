@@ -279,6 +279,12 @@ shown only after enough work has been observed.
   without re-encoding (PyAV remux), and continues partial downloads after an
   interruption; then the normal pipeline runs on the file. A local file is
   always the fallback: anything that cannot be retrieved can be imported.
+  **Download only** (`download` jobs, protocol 5) stops after retrieval and
+  moves the file to a folder the user chose, under the video's title (never
+  overwriting), with the stored captions as SRT; the project then refers to
+  that file, so it can be transcribed later, and deleting the project leaves
+  the file alone. The same authorization and the same yt-dlp restrictions
+  apply.
 * **Captions** are a separate source: stored as published (`captions` table),
   exportable as SRT/VTT, and compared with the transcript after it is made.
   Where they differ clearly (word-sequence agreement < 0.6 over passages of
