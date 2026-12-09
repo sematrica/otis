@@ -150,10 +150,14 @@ DIARIZATION_MODELS: tuple[ModelSpec, ...] = (
                     ("sherpa-onnx-pyannote-segmentation-3-0/LICENSE", "LICENSE-segmentation.txt"),
                 ),
             ),
+            # Re-published upstream (by December 2026) with one more metadata entry,
+            # feature_normalize_type = global-mean (39 bytes); without that entry the
+            # file is byte for byte the one pinned before (sha256 e9848563…9012), and
+            # Verbatim does not read it (it already subtracts the mean of the features).
             RemoteFile(
                 url=f"{_SHERPA}/speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx",
-                sha256="e9848563da86f263117134dfd7ad63c92355b37de492b55e325400c9d9c39012",
-                size=26_530_550,
+                sha256="ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b",
+                size=26_530_589,
                 name="embedding.onnx",
             ),
         ),
