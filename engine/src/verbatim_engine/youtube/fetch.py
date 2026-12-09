@@ -101,30 +101,43 @@ def base_options(target: MediaURL, logger: _Log) -> dict[str, Any]:
     return options
 
 
+def _reason(text: str) -> str:
+    """yt-dlp's message without its "ERROR: [youtube] <id>:" prefix."""
+    reason = re.sub(r"^\s*ERROR:\s*", "", text)
+    reason = re.sub(r"^\[[\w:]+\]\s*(?:[\w-]+:\s*)?", "", reason)
+    return " ".join(reason.split())[:300]
+
+
 def _explain(error: Exception) -> YouTubeError:
-    """yt-dlp's message turned into what the user can do about it."""
+    """yt-dlp's message turned into what the user can do about it; YouTube's
+    own words follow, so the reason is never hidden."""
     text = str(error)
     lowered = text.lower()
+    said = f" YouTube's message: \u201c{_reason(text)}\u201d"
     if "not a bot" in lowered or "confirm you" in lowered and "bot" in lowered:
         return YouTubeError("YouTube refused the request from this computer and asks to sign in to prove it is not "
                             "a bot. Verbatim does not sign in to YouTube. Try again later, or download the video "
                             "where you are allowed to and import the file.", code="youtube_blocked")
+    if "try again later" in lowered:
+        return YouTubeError("YouTube is not serving this video to this computer right now and asks to try again "
+                            "later. This usually passes after a while; check that the video plays in a browser."
+                            + said, code="youtube_blocked")
     if any(k in lowered for k in ("private video", "members-only", "member", "sign in to confirm your age",
                                   "age-restricted", "requires payment", "premium", "login required", "sign in")):
         return YouTubeError("This video needs a YouTube account (private, members-only, age-restricted or paid). "
-                            "Verbatim does not sign in or bypass restrictions.", code="youtube_restricted")
+                            "Verbatim does not sign in or bypass restrictions." + said, code="youtube_restricted")
     if "drm" in lowered:
         return YouTubeError("This video is protected by DRM and cannot be imported.", code="youtube_drm")
     if "available in your country" in lowered or "geo" in lowered and "restrict" in lowered:
         return YouTubeError("This video is not available in your country. Verbatim does not bypass geographic "
                             "restrictions.", code="youtube_restricted")
     if any(k in lowered for k in ("video unavailable", "has been removed", "does not exist", "is not available")):
-        return YouTubeError("YouTube says this video is unavailable.", code="youtube_unavailable")
+        return YouTubeError("YouTube says this video is unavailable." + said, code="youtube_unavailable")
     if any(k in lowered for k in ("timed out", "getaddrinfo", "name or service", "connection", "network",
                                   "urlopen error", "temporary failure")):
         return YouTubeError("YouTube could not be reached. Check the internet connection and try again.",
                             code="youtube_network")
-    return YouTubeError(f"YouTube import failed: {text.removeprefix('ERROR: ')}", code="youtube_error")
+    return YouTubeError(f"YouTube import failed: {_reason(text)}", code="youtube_error")
 
 
 def _extract(target: MediaURL, extra: dict[str, Any] | None = None, *, download: bool = False) -> dict[str, Any]:

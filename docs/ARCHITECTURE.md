@@ -93,8 +93,8 @@ the GitHub-hosted macOS runner because the dev container cannot reach them.
 | Alignment (multilingual) | Meta MMS-300M forced aligner (ONNX) | HF file, size-verified | 1,100+ languages; most precise measured (~18 ms); **CC BY-NC 4.0** | CI only (HF unreachable from the dev container) |
 | Romanisation | uroman | `>=1.3` | non-Latin scripts → Latin letters for MMS (Apache-2.0) | Linux |
 | CTC alignment | own NumPy Viterbi | — | `torchaudio.functional.forced_align` is deprecated and needs PyTorch | Linux + CI |
-| Video retrieval | **yt-dlp** (Python API, in-process) | `yt-dlp==2026.8.19` | authorized content only; metadata, formats, captions; no cookies, sign-in, geo bypass or DRM formats | Linux (real yt-dlp against a local page); YouTube itself: CI attempt, see the Stage 4 report |
-| YouTube player challenges | **yt-dlp-ejs** + **deno** | `yt-dlp-ejs==0.8.0`, `deno==2.9.7` (PyPI wheel with the deno binary) | YouTube's formats need its player JavaScript solved; yt-dlp runs the pinned EJS scripts in deno (`remote_components` empty: no scripts fetched at run time) | Linux (deno runs), macOS bundle check |
+| Video retrieval | **yt-dlp** (Python API, in-process) | `yt-dlp==2026.12.6` | authorized content only; metadata, formats, captions; no cookies, sign-in, geo bypass or DRM formats | Linux (real yt-dlp against a local page); YouTube itself: CI attempt, see the Stage 4 report |
+| YouTube player challenges | **yt-dlp-ejs** + **deno** | `yt-dlp-ejs==0.9.0`, `deno==2.9.8` (PyPI wheel with the deno binary) | YouTube's formats need its player JavaScript solved; yt-dlp runs the pinned EJS scripts in deno (`remote_components` empty: no scripts fetched at run time) | Linux (deno runs), macOS bundle check |
 
 Python runtime: CPython 3.12 (python-build-standalone, relocatable) embedded in
 the app bundle by `scripts/build_app.sh`.

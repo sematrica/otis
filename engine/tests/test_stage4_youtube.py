@@ -167,6 +167,17 @@ def test_errors_are_explained():
     assert fetch._explain(Exception("Video unavailable")).code == "youtube_unavailable"
     assert fetch._explain(Exception("The uploader has not made this video available in your country")).code \
         == "youtube_restricted"
+    # YouTube's own words are always shown after the explanation
+    gone = fetch._explain(Exception("ERROR: [youtube] dQw4w9WgXcQ: Video unavailable. This video has been removed "
+                                    "by the uploader"))
+    assert gone.code == "youtube_unavailable"
+    assert gone.message.endswith("YouTube's message: \u201cVideo unavailable. This video has been removed by the "
+                                 "uploader\u201d")
+    later = fetch._explain(Exception("ERROR: [youtube] dQw4w9WgXcQ: Video unavailable. This content isn't "
+                                     "available, try again later."))
+    assert later.code == "youtube_blocked" and "try again later" in later.message
+    other = fetch._explain(Exception("ERROR: [youtube] dQw4w9WgXcQ: Something new happened"))
+    assert other.code == "youtube_error" and other.message == "YouTube import failed: Something new happened"
 
 
 @pytest.fixture()
